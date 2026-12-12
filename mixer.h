@@ -46,12 +46,12 @@ class Mixer {
                     peak = std::max(peak, std::abs(sample));
                 }
                 // only apply the attenuation if the peak is above max
-                if (peak = 1.0f) {
+                if (peak == 1.0f) {
                     return;
                 }
                 float gain = 1.0 / peak;
                 for (auto& sample : mixed) {
-                    sample = sample * peak;
+                    sample = sample * gain;
                 }
             }
 
@@ -64,7 +64,7 @@ class Mixer {
                 std::cout << "Must supply atleast one buffer\n";
                 return {};
             }
-            int length = buffers.front().size();
+            std::size_t length = buffers.front().size();
             bool same_length = std::all_of(
                 buffers.begin(),
                 buffers.end(),
