@@ -2,60 +2,59 @@
 #include <vector>
 #include <algorithm>
 
+enum Normalization {
+    None,
+    PeakSafe,
+    ConstantPower,
+    PeakNormalized,
+    Max
+};
+
 class Mixer {
     private:
-        void mix_peak_safe(const std::vector<std::vector<float>> buffers, std::vector<float>& mixed) {
-            float gain = 1.0f / buffers.size();
+        void mix_internal(const std::vector<std::vector<float>> buffers, std::vector<float>& mixed, Normalization strategy) {
             for (const auto& buffer : buffers) {
                 std::transform(
                     mixed.begin(), mixed.end(),
                     buffer.begin(),
                     mixed.begin(),
-                    [gain](float x, float y) {
-                        return x + y * gain;
+                    [](float x, float y) {
+                        return x + y;
                     }
                 );
             }
+            normalize(mixed, buffers.size(), strategy);
         }
 
-        void mix_constant_power(const std::vector<std::vector<float>> buffers, std::vector<float>& mixed) {
-            float gain = 1.0f / std::sqrt(static_cast<float>(buffers.size()));
-            for (const auto& buffer : buffers) {
-                std::transform(
-                    mixed.begin(), mixed.end(),
-                    buffer.begin(),
-                    mixed.begin(),
-                    [gain](float x, float y) {
-                        return x + y * gain;
+        void normalize(std::vector<float>& buffer, size_t signal_count, Normalization strategy) {
+            float gain = 0.0f;
+            switch (strategy) {
+                case PeakSafe:
+                    gain = 1.0f / static_cast<float>(signal_count);
+                    break;
+                case ConstantPower:
+                    gain = 1.0f / std::sqrt(static_cast<float>(signal_count));
+                    break;
+                case PeakNormalized: {
+                    float peak = 0.0f;
+                    for (const auto& sample : buffer) {
+                        peak = std::max(peak, std::abs(sample));
                     }
-                );
-            }
-
-        }
-
-        void mix_peak_normalized(const std::vector<std::vector<float>> buffers, std::vector<float>& mixed) {
-            for (const auto& buffer : buffers) {
-                std::transform(
-                    mixed.begin(), mixed.end(),
-                    buffer.begin(),
-                    mixed.begin(),
-                    std::plus<float>()
-                );
-                float peak = 0.0f;
-                for (const auto& sample : mixed) {
-                    peak = std::max(peak, std::abs(sample));
+                    // only apply the attenuation if the peak is above max
+                    if (peak <= 1.0f) {
+                        return;
+                    }
+                    gain = 1.0 / peak;
+                    break;
                 }
-                // only apply the attenuation if the peak is above max
-                if (peak == 1.0f) {
+                default:
                     return;
-                }
-                float gain = 1.0 / peak;
-                for (auto& sample : mixed) {
-                    sample = sample * gain;
-                }
             }
-
+            for (auto& sample : buffer) {
+                sample = sample * gain;
+            }
         }
+
 
     public:
         Mixer() {};
@@ -79,7 +78,7 @@ class Mixer {
 
             // start with zeroes
             std::vector<float> mixed(length, 0.0f);
-            mix_peak_safe(buffers, mixed);
+            mix_internal(buffers, mixed, PeakNormalized);
             return mixed;
         }
 };
