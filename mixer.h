@@ -4,23 +4,57 @@
 
 class Mixer {
     private:
-        void mix_average(const std::vector<std::vector<float>> buffers, std::vector<float>& mixed) {
+        void mix_peak_safe(const std::vector<std::vector<float>> buffers, std::vector<float>& mixed) {
+            float gain = 1.0f / buffers.size();
             for (const auto& buffer : buffers) {
-                int ratio = buffers.size();
                 std::transform(
                     mixed.begin(), mixed.end(),
                     buffer.begin(),
                     mixed.begin(),
-                    [ratio](float x, float y) {
-                        return x + y/ratio;
+                    [gain](float x, float y) {
+                        return x + y * gain;
                     }
                 );
             }
         }
 
-        std::vector<float> mix_normalized(const std::vector<std::vector<float>> buffers) {
-            float peak = 0;
-            return {};
+        void mix_constant_power(const std::vector<std::vector<float>> buffers, std::vector<float>& mixed) {
+            float gain = 1.0f / std::sqrt(static_cast<float>(buffers.size()));
+            for (const auto& buffer : buffers) {
+                std::transform(
+                    mixed.begin(), mixed.end(),
+                    buffer.begin(),
+                    mixed.begin(),
+                    [gain](float x, float y) {
+                        return x + y * gain;
+                    }
+                );
+            }
+
+        }
+
+        void mix_peak_normalized(const std::vector<std::vector<float>> buffers, std::vector<float>& mixed) {
+            for (const auto& buffer : buffers) {
+                std::transform(
+                    mixed.begin(), mixed.end(),
+                    buffer.begin(),
+                    mixed.begin(),
+                    std::plus<float>()
+                );
+                float peak = 0.0f;
+                for (const auto& sample : mixed) {
+                    peak = std::max(peak, std::abs(sample));
+                }
+                // only apply the attenuation if the peak is above max
+                if (peak = 1.0f) {
+                    return;
+                }
+                float gain = 1.0 / peak;
+                for (auto& sample : mixed) {
+                    sample = sample * peak;
+                }
+            }
+
         }
 
     public:
@@ -45,7 +79,7 @@ class Mixer {
 
             // start with zeroes
             std::vector<float> mixed(length, 0.0f);
-            mix_average(buffers, mixed);
+            mix_peak_safe(buffers, mixed);
             return mixed;
         }
 };
