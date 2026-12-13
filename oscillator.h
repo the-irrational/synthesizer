@@ -1,6 +1,8 @@
 #include <cmath>
 #include <vector>
 #include <iostream>
+#include <span>
+#include "ringbuffer.h"
 
 enum Wave {
     SINE,
@@ -14,14 +16,22 @@ enum Wave {
 
 class Oscillator {
         private:
-            float amplitude_;
-            int sample_rate_;
-            float angular_frequency_;
-            Wave wave_;
+            const float amplitude_;
+            const size_t sample_rate_;
+            const float angular_frequency_;
+            const size_t period_frames_;
 
+            const Wave wave_;
             using WaveFunction = float (Oscillator::*)(float);
             WaveFunction wave_function_;
 
+            RingBuffer ring_buffer_;
+            const buffer_capacity_;
+            constexpr periods_per_buffer_ = 4;
+
+            std::thread worker_;
+            std::atomic<bool> running_{false};
+            
             float sin_tone(float t) {
                 float phase = angular_frequency_ * t;
                 return amplitude_ * sin(phase);
@@ -39,12 +49,25 @@ class Oscillator {
                 return sample * scale;
             }
 
+            void threadLoop_write() {
+                while (running_.load(std::memory_order_relaxed)) {
+                    std::span<float> buffer = ring_buffer_.acquire_write(period_frames_);
+                    // write samples
+                    size_t i = 0;
+                    const float hz = 1.0f / static_cast<float>(sample_rate_);
+                    for (float& sample : buffer) {
+                        float time = static_cast<float>(i++) * hz;
+                        sample = (this->*wave_function_)(time);
+                    }
+                    ring_buffer_.commit_write();
+                }
+            }
+
         public:
-            Oscillator(float frequency, Wave wave, float amplitude = 0.05, int sample_rate = 48000) {
-                amplitude_ = amplitude;
-                sample_rate_ = sample_rate;
-                angular_frequency_ = 2.0 * M_PI * frequency;
-                wave_ = wave;
+            Oscillator(float frequency, Wave wave, size_t period_frames, float amplitude = 0.05, int sample_rate = 48000) 
+                amplitude_(amplitude), sample_rate_(sample_rate), angular_frequency_(2.0 * M_PI * frequency),
+                period_frames_(period_frames), wave_(wave), buffer_capacity_(period_frames * periods_per_buffer_),
+                ring_buffer_(buffer_capacity_) {
                 switch (wave_) {
                     case SINE:
                         wave_function_ = &Oscillator::sin_tone;
@@ -57,15 +80,22 @@ class Oscillator {
                 }
             }
 
-
-            std::vector<float> fill_buffer(int duration) {
-                std::vector<float> buffer(sample_rate_ * duration);
-                size_t i = 0;
-                float hz = 1.0f / static_cast<float>(sample_rate_);
-                for (float& sample : buffer) {
-                    float time = static_cast<float>(i++) * hz;
-                    sample = (this->*wave_function_)(time);
+            int start() {
+                if (running_.exchange(true)) {
+                    return 0;
                 }
-                return buffer;
+                worker_ = std::thread(&Oscillator::threadLoop_write, this);
+                return 0;
+            }
+            int stop() {
+                running_.store(false, std::memory_order_relaxed);
+                if (worker_.joinable()) {
+                    worker_.join();
+                }
+                return 0;
+            }
+
+            RingBuffer& get_buffer() {
+                return &ring_buffer_;
             }
 };
