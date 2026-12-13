@@ -40,7 +40,7 @@ class Oscillator {
             }
 
         public:
-            Oscillator(float frequency, Wave wave, float amplitude = 0.10, int sample_rate = 48000) {
+            Oscillator(float frequency, Wave wave, float amplitude = 0.05, int sample_rate = 48000) {
                 amplitude_ = amplitude;
                 sample_rate_ = sample_rate;
                 angular_frequency_ = 2.0 * M_PI * frequency;

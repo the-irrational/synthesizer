@@ -31,16 +31,14 @@ int main() {
         std::cout << "pa_simple_server failed setup. code" << error << "\n";
         return 0;
     }
-    
-    Oscillator osc1(432, Wave::SINE);
-    Oscillator osc2(432, Wave::SINE);
-    int duration = 10;
-    std::vector<float> first_buffer = osc1.fill_buffer(duration);
-    std::vector<float> second_buffer = osc2.fill_buffer(duration);
-    first_buffer.insert(first_buffer.end(), second_buffer.begin(), second_buffer.end());
-    std::vector<std::vector<float>> voices = {
-        first_buffer
-    };
+    Oscillator osc(432, Wave::SINE);
+    int duration = 5;
+
+    std::vector<float> first_buffer(ss.rate * 3, 0.0f);
+    auto tone = osc.fill_buffer(duration);
+    first_buffer.insert(first_buffer.end(), tone.begin(), tone.end());
+
+    std::vector<std::vector<float>> voices = {first_buffer};
     Mixer m;
     float* data = m.mix(voices).data();
     std::ofstream ofs("mix.f32", std::ios_base::binary);
