@@ -28,6 +28,5 @@ class Renderer {
 
         void render_data(float* data, size_t size) {
             pa_simple_write(s_, data, size, NULL);
-            pa_simple_drain(s_, NULL);
         }
 };
