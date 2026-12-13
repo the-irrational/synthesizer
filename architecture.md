@@ -17,7 +17,6 @@ Oscillator : start()
 Oscillator : stop()
 
 Mixer <|-- RingBuffer
-Mixer : RingBuffer tracks[NUM_OSCILLATORS]
 
 RingBuffer : -vector buffer_
 RingBuffer : -const size_t capacity_

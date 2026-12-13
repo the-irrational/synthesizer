@@ -1,1 +1,1 @@
-g++ -std=c++20 main.cpp -Wall -Wextra -Wshadow -g -lpulse-simple -lpulse -pthread -o synth
+g++ -std=c++20 main.cpp -Wall -Wextra -Wshadow -g -lpulse-simple -lpulse -pthread -g3 -O0 -fno-omit-frame-pointer -o synth
