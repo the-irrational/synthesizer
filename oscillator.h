@@ -12,14 +12,14 @@ enum Wave {
     MAX
 };
 
-class Oscilator {
+class Oscillator {
         private:
             float amplitude_;
             int sample_rate_;
             float angular_frequency_;
             Wave wave_;
 
-            using WaveFunction = float (Oscilator::*)(float);
+            using WaveFunction = float (Oscillator::*)(float);
             WaveFunction wave_function_;
 
             float sin_tone(float t) {
@@ -40,21 +40,21 @@ class Oscilator {
             }
 
         public:
-            Oscilator(float frequency, Wave wave, float amplitude = 0.10, int sample_rate = 48000) {
+            Oscillator(float frequency, Wave wave, float amplitude = 0.10, int sample_rate = 48000) {
                 amplitude_ = amplitude;
                 sample_rate_ = sample_rate;
                 angular_frequency_ = 2.0 * M_PI * frequency;
                 wave_ = wave;
                 switch (wave_) {
                     case SINE:
-                        wave_function_ = &Oscilator::sin_tone;
+                        wave_function_ = &Oscillator::sin_tone;
                         break;
 
                     case SQUARE:
-                        wave_function_ = &Oscilator::square_tone;
+                        wave_function_ = &Oscillator::square_tone;
                         break;
                     default:
-                        wave_function_ = &Oscilator::sin_tone;
+                        wave_function_ = &Oscillator::sin_tone;
                 }
             }
 

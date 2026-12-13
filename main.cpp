@@ -1,7 +1,7 @@
 #include <cstddef>
 #include <pulse/simple.h>
 #include <iostream>
-#include "oscilator.h"
+#include "oscillator.h"
 #include "mixer.h"
 
 
@@ -31,9 +31,9 @@ int main() {
         return 0;
     }
     
-    Oscilator A4(432, Wave::SINE);
-    Oscilator E5(647.27, Wave::SINE);
-    Oscilator C6(769.74, Wave::SINE);
+    Oscillator A4(432, Wave::SQUARE);
+    Oscillator E5(647.27, Wave::SINE);
+    Oscillator C6(769.74, Wave::SINE);
     int duration = 2;
 
     std::vector<std::vector<float>> mixes = {
