@@ -1,4 +1,5 @@
 #include <cstddef>
+#include <fstream>
 #include <pulse/simple.h>
 #include <iostream>
 #include "oscillator.h"
@@ -14,15 +15,15 @@ int main() {
     ss.rate = 48000;
 
     int error = 0;
-    s = pa_simple_new(NULL,               // Use the default server.
-                  "rory_osc",           // Our application's name.
+    s = pa_simple_new(NULL,           // Use o servidor padrão.
+                  "rory_osc",         // Nome do aplicativo
                   PA_STREAM_PLAYBACK,
-                  NULL,               // Use the default device.
-                  "Music",            // Description of our stream.
-                  &ss,                // Our sample format.
-                  NULL,               // Use default channel map
-                  NULL,               // Use default buffering attributes.
-                  &error               // Ignore error code.
+                  NULL,               // Use o dispositivo padrão.
+                  "Música",           // Descrição do stream.
+                  &ss,                // Formato do sample.
+                  NULL,
+                  NULL,
+                  &error
                   );
 
 
@@ -31,18 +32,23 @@ int main() {
         return 0;
     }
     
-    Oscillator A4(432, Wave::SQUARE);
-    Oscillator E5(647.27, Wave::SINE);
-    Oscillator C6(769.74, Wave::SINE);
-    int duration = 2;
-
-    std::vector<std::vector<float>> mixes = {
-        A4.fill_buffer(duration),
-        E5.fill_buffer(duration),
-        C6.fill_buffer(duration)
+    Oscillator osc1(432, Wave::SINE);
+    Oscillator osc2(432, Wave::SINE);
+    int duration = 10;
+    std::vector<float> first_buffer = osc1.fill_buffer(duration);
+    std::vector<float> second_buffer = osc2.fill_buffer(duration);
+    first_buffer.insert(first_buffer.end(), second_buffer.begin(), second_buffer.end());
+    std::vector<std::vector<float>> voices = {
+        first_buffer
     };
     Mixer m;
-    pa_simple_write(s, m.mix(mixes).data(), ss.rate*sizeof(float)*duration, &error);
+    float* data = m.mix(voices).data();
+    std::ofstream ofs("mix.f32", std::ios_base::binary);
+    if (ofs.is_open()) {
+        ofs.write(reinterpret_cast<const char*>(data), sizeof(float)*first_buffer.size());
+        ofs.close();
+    }
+    pa_simple_write(s, data, sizeof(float)*first_buffer.size(), &error);
     if (error != 0) {
         std::cout << "pa_simple_write returned " << error << "\n";
     }
