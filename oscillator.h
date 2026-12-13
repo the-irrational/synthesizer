@@ -49,7 +49,6 @@ class Oscillator {
                     case SINE:
                         wave_function_ = &Oscillator::sin_tone;
                         break;
-
                     case SQUARE:
                         wave_function_ = &Oscillator::square_tone;
                         break;
