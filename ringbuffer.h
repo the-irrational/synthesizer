@@ -3,7 +3,6 @@
 #include <vector>
 #include <span>
 #include <atomic>
-// #include <iostream>
 
 class RingBuffer {
     private:
@@ -27,7 +26,6 @@ class RingBuffer {
             size_t free_frames = frame_capacity_ - occupied_frames;
             while (pending_write_frames_ > free_frames) {
                 read_index_.wait(old);
-                // std::cout << "pending_frames: " << pending_write_frames_ << "; free_frames: " << free_frames << std::endl;
                 occupied_frames = write_index_ - read_index_;
                 free_frames = frame_capacity_ - occupied_frames;
                 old = read_index_;
@@ -43,7 +41,6 @@ class RingBuffer {
             size_t occupied_frames = old - read_index_;
             while (pending_read_frames_ > occupied_frames) {
                 write_index_.wait(old);
-                // std::cout << "pending_frames: " << pending_write_frames_ << "; occupied_frames: " << occupied_frames << std::endl;
                 occupied_frames = write_index_ - read_index_;
                 old = write_index_;
             }
@@ -56,7 +53,6 @@ class RingBuffer {
             write_index_ = write_index_ + pending_write_frames_;
             pending_write_frames_ = 0;
             write_index_.notify_one();
-            // std::cout << "write committed\n";
         }
         void commit_read() {
             if (pending_read_frames_ == 0) {
@@ -65,7 +61,6 @@ class RingBuffer {
             read_index_ = read_index_ + pending_read_frames_;
             pending_read_frames_ = 0;
             read_index_.notify_one();
-            // std::cout << "read committed\n";
         }
 };
 #endif // RINGBUFFER_H

@@ -8,23 +8,25 @@ class Renderer {
     private:
         pa_simple *s_ = nullptr;
         pa_sample_spec ss_;
+        size_t period_size_;
         RingBuffer& buffer_;
         std::thread worker_;
         std::atomic<bool> running_{false};
 
         void threadLoop_read() {
             while (running_.load(std::memory_order_relaxed)) {
-                auto samples = buffer_.acquire_read(240);
+                auto samples = buffer_.acquire_read(period_size_);
                 render_data(samples.data(), samples.size() * sizeof(float));
                 buffer_.commit_read();
             }
         }
 
     public:
-        Renderer(size_t sample_rate, RingBuffer& buffer) : buffer_(buffer) {
+        Renderer(size_t sample_rate, size_t period_size, RingBuffer& buffer) : buffer_(buffer) {
             ss_.format = PA_SAMPLE_FLOAT32NE;
             ss_.channels = 1;
             ss_.rate = sample_rate;
+            period_size_ = period_size;
         }
 
         void initialize_pa() {

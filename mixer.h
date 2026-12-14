@@ -1,6 +1,7 @@
 #include <iostream>
 #include <vector>
 #include <algorithm>
+#include "ringbuffer.h"
 
 enum Normalization {
     None,
@@ -12,8 +13,21 @@ enum Normalization {
 
 class Mixer {
     private:
-        void mix_internal(const std::vector<std::vector<float>> buffers, std::vector<float>& mixed, Normalization strategy) {
-            for (const auto& buffer : buffers) {
+        static constexpr size_t periods_per_buffer_ = 4;
+        const size_t sample_rate_;
+        const size_t period_frames_;
+
+        std::vector<std::reference_wrapper<RingBuffer>> sources_;
+
+        const size_t buffer_capacity_;
+        RingBuffer ring_buffer_;
+
+        std::thread worker_;
+        std::atomic<bool> running_{false};
+
+        void mix_internal(std::vector<float>& mixed, Normalization strategy) {
+            for (const auto& source : sources_) {
+                std::span<const float> buffer = source.get().acquire_read(period_frames_);
                 std::transform(
                     mixed.begin(), mixed.end(),
                     buffer.begin(),
@@ -22,8 +36,9 @@ class Mixer {
                         return x + y;
                     }
                 );
+                source.get().commit_read();
             }
-            normalize(mixed, buffers.size(), strategy);
+            normalize(mixed, sources_.size(), strategy);
         }
 
         void normalize(std::vector<float>& buffer, size_t signal_count, Normalization strategy) {
@@ -55,30 +70,48 @@ class Mixer {
             }
         }
 
+        void threadLoop_mix() {
+            while (running_.load(std::memory_order_relaxed)) {
+                // start with zeroes
+                std::vector<float> mixed(period_frames_, 0.0f);
+                mix_internal(mixed, PeakSafe);
+                std::span<float> buffer = ring_buffer_.acquire_write(period_frames_);
+                // eventually check if the sizes match kkkkk
+                std::copy(mixed.begin(), mixed.end(), buffer.begin());
+                ring_buffer_.commit_write();
+            }
+        }
+
 
     public:
-        Mixer() {};
-        std::vector<float> mix(const std::vector<std::vector<float>>& buffers) {
-            if (buffers.empty()) {
-                std::cout << "Must supply atleast one buffer\n";
-                return {};
-            }
-            std::size_t length = buffers.front().size();
-            bool same_length = std::all_of(
-                buffers.begin(),
-                buffers.end(),
-                [length](const auto& buffer) {
-                    return buffer.size() == length;
-                }
-            );
-            if (!same_length) {
-                std::cout << "Buffers must be of equal length\n";
-                return {};
+        Mixer(size_t sample_rate, size_t period_frames):
+            sample_rate_(sample_rate),
+            period_frames_(period_frames),
+            buffer_capacity_(period_frames_ * periods_per_buffer_),
+            ring_buffer_(buffer_capacity_) {
+                sources_ = {};
             }
 
-            // start with zeroes
-            std::vector<float> mixed(length, 0.0f);
-            mix_internal(buffers, mixed, PeakNormalized);
-            return mixed;
+        int start() {
+            if (running_.exchange(true)) {
+                return 0;
+            }
+            worker_ = std::thread(&Mixer::threadLoop_mix, this);
+            return 0;
+        }
+        int stop() {
+            running_.store(false, std::memory_order_relaxed);
+            if (worker_.joinable()) {
+                worker_.join();
+            }
+            return 0;
+        }
+
+        RingBuffer& get_buffer() {
+            return ring_buffer_;
+        }
+
+        void add_source(RingBuffer& buffer) {
+            sources_.emplace_back(buffer);
         }
 };
